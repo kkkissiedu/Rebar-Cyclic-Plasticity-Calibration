@@ -14,7 +14,14 @@ e*, s* are strain and stress scaled between the last reversal point and the meet
 plastic excursion in yield strains; b = (true stress at 5 % strain - Re) / (0.05 E).
 
 Checked on Kashani et al. (2019) B500C bars, L/D 5 (V13_PROTOCOL.md): 8.2 % loop error at 1-3 % strain against 18.0 % for a
-flat-after-yield guess, better on 12 of 12 bars. About 12 % at 4-5 % and 18 % at 6 %. No softening, buckling or fracture. One rebar grade tested.
+flat-after-yield guess, better on 12 of 12 bars. About 12 % at 4-5 % and 18 % at 6 %. One rebar grade tested.
+
+``to_fracture`` adds the loss of strength with cycling (V14_PROTOCOL.md), from published rules only:
+  life      eps_a = ef (2Nf)^-alpha, Kashani, Barmi and Malinova 2015, Table 2, L/D 5 (total strain, B500B bars)
+  damage    each half-cycle adds 1 / (2Nf) (Miner); fracture at 1
+  strength  stress x (1 - 0.31 x damage), Kunnath, Heo and Mohle 2009, Eqs. 20-24
+  buckling  extra loss in compression, Dhakal and Maekawa 2002, Eqs. 7-10
+On 24 Kashani et al. (2019) bars life was within a factor of 2 for all 24. The fatigue life is NOT measured on the user's bars.
 
 ``to_chaboche`` fits a two-backstress Chaboche set to the predicted loops so that ABAQUS can use the result.
 """
@@ -36,6 +43,12 @@ E_STEEL = 200_000.0
 R0, A1, A2 = 20.0, 18.5, 0.15
 #: peak stress / yield above which the curve was poor on structural steels (no rebar this strong in hardening was tested)
 RATIO_TESTED = 1.2
+#: Kashani et al. 2015 life constants (ef, alpha), L/D 5, by tested diameter (mm)
+LIFE_2015 = {12.0: (0.188, 0.448), 16.0: (0.138, 0.393)}
+#: Kunnath et al. 2009: plastic strain = CF (2Nf)^-ALPHA_K; CD sets the strength loss
+CF, ALPHA_K, CD = 0.12, 0.44, 0.20
+STRENGTH_LOSS = (CF / CD) ** (1.0 / ALPHA_K)                     # 0.31 at fracture
+SLENDERNESS = 5.0                                               # free length / diameter of the bars behind LIFE_2015
 
 
 # ------------------------------------------------------------------ published curve
@@ -257,6 +270,67 @@ def predict_loop(bar: dict, amplitude_pct: float, cycles: int = 3) -> dict:
         warn.append(f"{amplitude_pct:g} % strain: compression is over-predicted above 3 % because bars buckle.")
     return {"strain": e, "stress": s, "peak_tension": float(s.max()), "peak_compression": float(-s.min()),
             "energy": float(abs(np.sum(0.5 * (s[1:] + s[:-1]) * np.diff(e)))), "warnings": warn}
+
+
+def _damage_steps(amplitude: float, Re: float, law: str, diameter_mm: float):
+    """Damage of the first reversal (from zero strain) and of every later one."""
+    if law == "kashani2015":
+        ef, al = LIFE_2015[12.0 if diameter_mm < 14.0 else 16.0]
+        half = (amplitude / 2.0, amplitude)
+    else:
+        ef, al = CF, ALPHA_K
+        half = tuple(max(a - Re / E_STEEL, 0.0) for a in (amplitude / 2.0, amplitude))
+    return tuple((h / ef) ** (1.0 / al) for h in half)
+
+
+def to_fracture(bar: dict, amplitude_pct: float, diameter_mm: float) -> dict:
+    """Peak stress in every cycle up to predicted fracture, for a bar five diameters long at constant strain amplitude (%).
+
+    Returns life (cycles, Kashani 2015), life_other (Kunnath 2009, None if longer than 100 000), cycle, tension, compression (MPa) and
+    loops: {cycle: (strain, stress)} at five stages of life."""
+    if not 0.0 < amplitude_pct <= 10.0:
+        raise ValueError("strain amplitude must be between 0 and 10 %")
+    if diameter_mm <= 0:
+        raise ValueError("diameter must be positive")
+    a = amplitude_pct / 100.0
+
+    def fracture(law):
+        first, step = _damage_steps(a, bar["Re"], law, diameter_mm)
+        if first >= 1.0:
+            return 0.25, first, step
+        if step <= 0.0:
+            return math.inf, first, step
+        return 0.25 + 0.5 * math.ceil((1.0 - first) / step - 1e-9), first, step       # reversals are half a cycle apart
+
+    life, first, step = fracture("kashani2015")
+    if life > 100_000:
+        raise ValueError(f"{amplitude_pct:g} % strain is too small for this method")
+    other = fracture("kunnath2009")[0]
+    e = strain_history(amplitude_pct, 3)
+    s = rebar_curve(e, bar["Re"], bar["b"])
+    ey, lam = bar["Re"] / E_STEEL, SLENDERNESS * math.sqrt(bar["Re"] / 100.0)
+    e_mid, f_mid = max(55.0 - 2.3 * lam, 7.0) * ey, max(1.1 - 0.016 * lam, 0.2)
+    buckle = np.where((s < 0) & (e < -ey), np.maximum(1.0 - (1.0 - f_mid) * (-e - ey) / (e_mid - ey), 0.2), 1.0)
+    s = s * buckle
+    n = 400
+    reversals = np.where(np.arange(1, n + 1) <= n // 4, 0, np.where(np.arange(1, n + 1) <= 3 * n // 4, 1, 2))
+
+    def cycle_loop(c):
+        """Cycle c (1 = first): the settled loop is cycle 3; strength falls at each reversal."""
+        k = min(c, 3)
+        part = slice(1 + n * (k - 1), 1 + n * k)
+        m = 2 * (c - 1) + reversals
+        damage = np.where(m > 0, first + (m - 1) * step, 0.0)
+        return e[part], np.where(damage < 1.0, s[part] * (1.0 - STRENGTH_LOSS * damage), 0.0)
+
+    whole = max(1, int(life))
+    cycles = np.arange(1, whole + 1)
+    show = np.unique(np.concatenate([cycles[:20], np.unique(np.geomspace(1, whole, 200).astype(int)), cycles[-1:]]))
+    peaks = [(lambda y: (y.max(), -y.min()))(cycle_loop(int(c))[1]) for c in show]
+    stages = sorted({max(1, min(whole, int(round(f * whole)))) for f in (0.0, 0.25, 0.5, 0.75, 1.0)})
+    return {"life": life, "life_other": other if other <= 100_000 else None, "cycle": show,
+            "tension": np.array([p[0] for p in peaks]), "compression": np.array([p[1] for p in peaks]),
+            "loops": {c: cycle_loop(c) for c in stages}}
 
 
 def to_chaboche(bar: dict, amplitudes_pct: Sequence[float] = (1.0, 2.0, 3.0)) -> dict:
