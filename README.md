@@ -387,6 +387,25 @@ MIT - see `LICENSE`. The UVC user-material files under `calibration_app/umats/`
 carry their own MIT attribution to the original authors (see `LICENSE` and
 `calibration_app/umats/UVC_LICENSE_MIT.txt`).
 
+## Life equation: cycles to fracture
+
+Open **Life equation...** in the top bar, or call `calibration_app.core.life_equation.predict_life(D_mm, L_over_D, strain_pct)`.
+
+    ln Nf = -0.4361 - 2.8964 a - 2.8059 l + 1.2500 a l + 0.3639 a^2 + 1.1107 l^2
+    a = ln(strain amplitude as a fraction),  l = ln((L/D) sqrt(fy/100))
+
+Fitted to the 120 tests of Kashani et al. (2019). Each group below was left out of the fit, then predicted:
+
+| Left out | Within a factor of 2 | Worst miss | Per-diameter power laws (16 constants): within 2 | Worst miss |
+|---|---|---|---|---|
+| One diameter | 99 % | 2.2x | 93 % | 4.5x |
+| One L/D | 99 % | 2.1x | 90 % | 4.4x |
+| One strain amplitude | 98 % | 2.1x | 94 % | 3.6x |
+
+Similar bars tested once each already differ by about this much, so a better equation is not possible on these data. The form was
+chosen after looking at this data set, so there was no unseen final test. It is a fitted surface: do not use it outside 1-6 %
+strain, L/D 5-15 or D 10-20 mm, or for another steel.
+
 ## Predictor (V7): life, peak-stress decay and loops from D, L/D and strain amplitude
 
 Open **Predict...** in the top bar, or call `calibration_app.predictor.predict_bar(D_mm, L_over_D, amplitude_pct, fy_mpa=540)`.

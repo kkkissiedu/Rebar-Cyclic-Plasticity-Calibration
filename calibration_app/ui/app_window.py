@@ -90,6 +90,7 @@ class AppWindow:
         ttk.Button(top, text="Sessions...", command=self._open_sessions).pack(side="left", padx=2)
         ttk.Button(top, text="Settings...", command=self._open_settings).pack(side="left", padx=2)
         ttk.Button(top, text="Predict...", command=self._open_predictor).pack(side="left", padx=2)
+        ttk.Button(top, text="Life equation...", command=self._open_life_equation).pack(side="left", padx=2)
         ttk.Button(top, text="Export best...", command=self._export_best).pack(side="left", padx=2)
         self.btn_transfer = ttk.Button(top, text="Transfer to CAE",
                                        command=self._transfer_to_cae, state="disabled")
@@ -676,6 +677,10 @@ class AppWindow:
     def _open_predictor(self) -> None:
         from .predictor_window import PredictorWindow
         PredictorWindow(self.root)
+
+    def _open_life_equation(self) -> None:
+        from .life_equation_window import LifeEquationWindow
+        LifeEquationWindow(self.root)
 
     # -- results summary + export ---------------------------------------------
     def _show_summary(self) -> None:
