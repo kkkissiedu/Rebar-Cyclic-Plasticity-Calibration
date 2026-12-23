@@ -355,6 +355,15 @@ The first choice narrowly missed the rule set beforehand, because its lives at 1
 chosen after seeing that, and it passes. The rule for strength loss is a straight line, while real bars lose strength slowly and then
 quickly, so tension is about 11 to 13 % low in mid-life and the final drop is missed.
 
+<p align="center">
+  <img src="figures/v14-loops-12mm-3pct.png" width="80%" alt="Measured and predicted loops of a 12 mm bar at 3 % strain from cycle 2 to fracture">
+</p>
+<p align="center">
+  <img src="figures/v14-life-12mm.png" width="80%" alt="Measured and predicted peak stress in every cycle to fracture, 12 mm bars">
+</p>
+
+All bars: [report (PDF)](docs/results/to_fracture_report.pdf).
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
