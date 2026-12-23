@@ -89,6 +89,7 @@ class AppWindow:
         self.btn_stop.pack(side="left", padx=2)
         ttk.Button(top, text="Sessions...", command=self._open_sessions).pack(side="left", padx=2)
         ttk.Button(top, text="Settings...", command=self._open_settings).pack(side="left", padx=2)
+        ttk.Button(top, text="Pull test only...", command=self._open_pull_only).pack(side="left", padx=2)
         ttk.Button(top, text="Life equation...", command=self._open_life_equation).pack(side="left", padx=2)
         ttk.Button(top, text="Export best...", command=self._export_best).pack(side="left", padx=2)
         self.btn_transfer = ttk.Button(top, text="Transfer to CAE",
@@ -672,6 +673,10 @@ class AppWindow:
     def _open_settings(self) -> None:
         from .settings_dialog import open_settings
         open_settings(self.root)
+
+    def _open_pull_only(self) -> None:
+        from .pull_only_window import PullOnlyWindow
+        PullOnlyWindow(self.root)
 
     def _open_life_equation(self) -> None:
         from .life_equation_window import LifeEquationWindow

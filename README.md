@@ -447,6 +447,24 @@ MIT - see `LICENSE`. The UVC user-material files under `calibration_app/umats/`
 carry their own MIT attribution to the original authors (see `LICENSE` and
 `calibration_app/umats/UVC_LICENSE_MIT.txt`).
 
+## Pull test only: cyclic loops from a tension test
+
+Open **Pull test only...** in the top bar, load the pull tests of one bar type (testing-machine `.GRF`, or CSV with strain and stress, or
+with travel and load), and read the predicted loops, peak stresses, energy per cycle and a Chaboche card for ABAQUS.
+
+The pull test sets yield and hardening. The rounded shape after each reversal comes from the published Giuffre-Menegotto-Pinto curve
+with the constants of Dhakal and Maekawa (2002). Against 24 Kashani et al. (2019) bars (B500C, L/D 5):
+
+| Strain | Bars | Typical loop error | Peak tension, typical (worst) | Peak compression | Energy per cycle |
+|---|---|---|---|---|---|
+| 1 % | 4 | 11 % | +1 % (15 %) | -7 % (10 %) | -1 % (36 %) |
+| 2-3 % | 8 | 8 % | -7 % (13 %) | 0 % (6 %) | -8 % (9 %) |
+| 4-5 % | 8 | 12 % | -6 % (11 %) | +17 % (26 %) | -5 % (10 %) |
+| 6 % | 4 | 18 % | -3 % (4 %) | +32 % (33 %) | +3 % (4 %) |
+
+Plus means predicted too high. It has no buckling, softening or fracture, and one rebar grade was tested. For steels whose peak stress is
+above 1.2 times yield it is untested on rebar, and was poor on structural steels.
+
 ## Life equation: cycles to fracture
 
 Open **Life equation...** in the top bar, or call `calibration_app.core.life_equation.predict_life(D_mm, L_over_D, strain_pct)`.
