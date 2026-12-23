@@ -336,6 +336,9 @@ Both meet the rule set beforehand (at most 12 % error and three quarters of the 
 * The first route suits steels whose peak stress is below 1.2 times yield. On structural steels that harden more it is no better than
   assuming no hardening; the second route is better there, up to a ratio of about 1.4.
 
+Loops and Chaboche values predicted this way for 24 scrap bars from four sources are in
+[v13-scrap-bars.md](docs/results/v13-scrap-bars.md). They are predictions: no cyclic test of those bars exists.
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
