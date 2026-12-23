@@ -33,7 +33,7 @@ def run(ex,ts,store):
 def best(rs,i,k): c=[r for r in rs if r["id"]==i and r["kind"]==k]; return min(c,key=lambda r:r["train_obj"]) if c else None
 def rho(r): C,g,Q,b=r["params"]; h=Q+C/g; return Q/h,(r["sy0"]+h)/r["sy0"],g/b
 def main():
-    t0=time.time(); rs=[]; pool=v10.POOL; n=range(len(pool)); lp=[i for i in n if pool[i]["lp3"] and cut(v10.load(pool[i]["lp3"]))]; print("P3 steels",len(lp),flush=True)
+    os.makedirs(OUT,exist_ok=True); t0=time.time(); rs=[]; pool=v10.POOL; n=range(len(pool)); lp=[i for i in n if pool[i]["lp3"] and cut(v10.load(pool[i]["lp3"]))]; print("P3 steels",len(lp),flush=True)
     with ProcessPoolExecutor(12,initializer=v10._warm) as ex:
         run(ex,[(i,"P1",PUB,s) for i in n for s in(1,2,3)]+[(i,"J1",None,s) for i in n for s in(1,2)]+[(i,"P3",None,s) for i in lp for s in(1,2,3)],rs); print("stage 1",time.time()-t0,flush=True)
         J={pool[i]["id"]:(pool[i]["family"],rho(best(rs,pool[i]["id"],"J1"))) for i in n}; iv={}

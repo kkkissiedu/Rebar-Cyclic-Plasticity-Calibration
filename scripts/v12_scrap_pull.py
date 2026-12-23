@@ -53,7 +53,7 @@ B500={12:(560.,657.,.114),16:(594.,681.5,.08665)}                      # Moodley
 def synth(d,pe):
     fy,fu,eu=B500[d]; e=np.r_[np.linspace(0,fy/ES,30),np.linspace(fy/ES,eu,400)[1:]]; s=np.minimum(e*ES,fy); h=e>pe; s[h]=fu-(fu-fy)*((eu-e[h])/(eu-pe))**4; return pack(np.log1p(e),s*(1+e))   # exponent 4: usual hardening shape (assumed)
 def main():
-    src=sorted({os.path.basename(x) for x in glob.glob(os.path.join(UNI,"1*mm","*"))}); lab={s:"ABCDEFGH"[i] for i,s in enumerate(src)}; G={}; Gs={}; info=[]
+    os.makedirs(OUT,exist_ok=True); src=sorted({os.path.basename(x) for x in glob.glob(os.path.join(UNI,"1*mm","*"))}); lab={s:"ABCDEFGH"[i] for i,s in enumerate(src)}; G={}; Gs={}; info=[]
     for p in sorted(glob.glob(os.path.join(UNI,"1*mm","*","*.GRF"))):
         D=int(os.path.basename(os.path.dirname(os.path.dirname(p)))[:2]); k=f"{lab[os.path.basename(os.path.dirname(p))]}{D}"; r=pull(p,D)
         if r is None: continue

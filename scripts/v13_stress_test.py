@@ -1,4 +1,4 @@
-"""V13 follow-up (exploratory, after the results): try to break S1 and S2 on rebar, and see which steels each suits."""
+"""Run v13_borrowed_shape.py first. V13 follow-up (exploratory, after the results): try to break S1 and S2 on rebar, and see which steels each suits."""
 import json,os,numpy as np
 import v13_borrowed_shape as M
 V=M.V; z=json.load(open(os.path.join(M.OUT,"shape.json")))["S1|-"][0]

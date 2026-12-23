@@ -1,4 +1,4 @@
-"""V13 applied to the scrap bars (pull tests only). Rm/Re below 1.2: S2 (Giuffre-Menegotto-Pinto, published constants); otherwise S1 (borrowed Chaboche corner).
+"""Run v13_borrowed_shape.py first. V13 applied to the scrap bars (pull tests only). Rm/Re below 1.2: S2 (Giuffre-Menegotto-Pinto, published constants); otherwise S1 (borrowed Chaboche corner).
 That choice was made after v13_stress_test.py. For S2 steels a two-backstress Chaboche set is fitted to the predicted loops so ABAQUS can use it.
 PREDICTIONS: no cyclic test of these bars exists."""
 import glob,json,os,numpy as np

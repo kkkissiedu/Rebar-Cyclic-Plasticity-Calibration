@@ -50,7 +50,7 @@ def learn(a):
 def rebar_curve(D,scaled):
     d=12 if D<=12 else 16; t=V.synth(d,.015); k=FYK[D]/V.B500[d][0] if scaled else 1.; return V.pack(t["eps"],t["sig"]*k),V.B500[d][0]*k
 def main():
-    init(); fams=sorted({q[1] for q in P_}); best={}
+    os.makedirs(OUT,exist_ok=True); init(); fams=sorted({q[1] for q in P_}); best={}
     with ProcessPoolExecutor(12,initializer=init) as ex:
         for kind,f,z,v in ex.map(learn,[(k,f,s) for k in B for f in fams+["-"] for s in(1,2,3)]):
             if (kind,f) not in best or v<best[kind,f][1]: best[kind,f]=(z,v)
