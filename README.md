@@ -364,6 +364,20 @@ quickly, so tension is about 11 to 13 % low in mid-life and the final drop is mi
 
 All bars: [report (PDF)](docs/results/to_fracture_report.pdf).
 
+### The pull-only values in ABAQUS (V15)
+
+The Chaboche values made from pull tests were run in ABAQUS ([V15](docs/protocols/V15_PROTOCOL.md),
+[results](docs/results/v15-results.md)). In 24 single elements ABAQUS matched the Python model within 3.6 MPa. Full 3-D bars were then
+compared with measured Kashani loops at 2 and 3 % strain: mean error 7.1 %, against a limit of 12 % set beforehand. A finer mesh and a
+bar bent by 0.1 % of its length change the 12 mm, 3 % case by at most half a point.
+
+<p align="center">
+  <img src="figures/v15-abaqus-bars.png" width="95%" alt="Top: ABAQUS full bars over measured loops. Bottom: scrap-bar predictions, full bar over single element">
+</p>
+
+These runs cover three cycles and have no damage, so they do not show the loss of strength or fracture. A slightly bent bar buckles by
+1.5 to 2 mm at 3 % strain and loses about 5 % of its compressive stress.
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
