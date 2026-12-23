@@ -1,14 +1,15 @@
-# V13 on the scrap bars: PREDICTIONS from pull tests only, no cyclic test exists
+# Scrap bars: loops predicted with the published rebar curve (all sources)
 
-Chaboche, two backstresses, stresses on nominal area.
+PREDICTIONS from pull tests only; no cyclic test of these bars exists. Stresses in MPa on nominal area; peaks and energy are for a settled cycle, true stress.
+Source D hardens more (peak/yield 1.36-1.39) than any rebar the method was checked on (about 1.17), so its values are the least certain.
 
-| bars | Rm/Re | route | E GPa | sigma_y0 | C1 | gamma1 | C2 | gamma2 | Q_inf | b | Chaboche v predicted loops % | peak +-1 % | +-2 % | +-3 % | other route at +-2 % |
+| bars | tests | Re | Rm | Rm/Re | peak at 1 % | 2 % | 3 % | energy per cycle at 2 % (MJ/m3) | E (GPa) | sigma_y0 | C1 | gamma1 | C2 | gamma2 | Chaboche misfit % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| A12 (n=3) | 1.18 | S2 | 177 | 348 | 84202 | 408 | 4727 | 7.3 | 0 | 0.06 | 6.2 | 626 | 640 | 653 | 700 |
-| B12 (n=4) | 1.15 | S2 | 177 | 349 | 83703 | 403 | 5344 | 5.0 | 0 | 0.01 | 6.2 | 631 | 651 | 672 | 762 |
-| C12 (n=3) | 1.16 | S2 | 179 | 370 | 91061 | 407 | 6310 | 3.9 | 0 | 0.01 | 6.3 | 679 | 704 | 730 | 843 |
-| D12 (n=3) | 1.36 | S1 | 200 | 359 | 27636 | 270 | 2516 | 7.9 | 87 | 7.93 | 0.0 | 512 | 566 | 602 | 508 |
-| A16 (n=3) | 1.13 | S2 | 176 | 326 | 78557 | 406 | 4354 | 7.4 | 0 | 0.01 | 6.0 | 585 | 599 | 612 | 639 |
-| B16 (n=2) | 1.13 | S2 | 177 | 340 | 82925 | 407 | 4908 | 6.2 | 0 | 0.01 | 6.1 | 615 | 632 | 649 | 680 |
-| C16 (n=3) | 1.13 | S2 | 177 | 341 | 83350 | 406 | 5026 | 5.8 | 0 | 0.04 | 6.1 | 618 | 636 | 654 | 714 |
-| D16 (n=3) | 1.39 | S1 | 200 | 351 | 27048 | 270 | 2744 | 9.0 | 84 | 8.96 | 0.0 | 507 | 561 | 598 | 501 |
+| A12 | 3 | 617 | 727 | 1.18 | 584 | 615 | 637 | 33.6 | 177 | 344 | 86692 | 413 | 4754 | 7.4 | 6.2 |
+| B12 | 4 | 617 | 709 | 1.15 | 589 | 627 | 656 | 33.6 | 178 | 345 | 86226 | 409 | 5371 | 5.2 | 6.2 |
+| C12 | 3 | 662 | 768 | 1.16 | 631 | 676 | 711 | 35.1 | 179 | 370 | 91097 | 407 | 6310 | 3.9 | 6.3 |
+| D12 | 3 | 462 | 626 | 1.36 | 456 | 494 | 525 | 27.1 | 175 | 262 | 68083 | 414 | 4589 | 3.1 | 5.5 |
+| A16 | 3 | 575 | 650 | 1.13 | 547 | 577 | 599 | 32.0 | 176 | 324 | 79926 | 409 | 4371 | 7.5 | 6.0 |
+| B16 | 2 | 604 | 685 | 1.13 | 574 | 609 | 634 | 33.1 | 177 | 336 | 85710 | 413 | 4939 | 6.4 | 6.1 |
+| C16 | 3 | 606 | 687 | 1.13 | 577 | 613 | 638 | 33.2 | 177 | 341 | 83403 | 407 | 5026 | 5.9 | 6.1 |
+| D16 | 3 | 452 | 627 | 1.39 | 448 | 488 | 521 | 26.6 | 174 | 259 | 65522 | 410 | 4661 | 2.6 | 5.4 |
