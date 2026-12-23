@@ -294,6 +294,25 @@ apart. Extra information is needed. Tested on 31 structural steels in 10 familie
 The last row covers 5 families and was added after the other results were seen. V10 first described two load paths wrongly; the
 correction is in its [report](docs/results/v10-report.md).
 
+### The same question on reinforcing bars (V12)
+
+The tension-only method does not pass on rebar. The check predicts Kashani L/D 5 loops from published B500C pull properties of
+another study, because the pull tests of the same bars are not published ([V12](docs/protocols/V12_PROTOCOL.md),
+[results](docs/results/v12-results.md)).
+
+| Route | Loop error | No hardening | Better in |
+|---|---|---|---|
+| Pull properties only, published constraints | 22.3 % | 20.0 % | 5 of 12 bars |
+| Pull properties + first compression of the 3 % bar, predicting the 1 % and 2 % bars (exploratory) | 13.6 % | 21.4 % | 7 of 8 bars |
+
+<p align="center">
+  <img src="figures/v12-rebar-tension-only.png" width="90%" alt="Measured rebar loops, rounded, against box-shaped loops predicted from pull properties only">
+</p>
+
+A pull test shows yield near 540-580 MPa. After the load reverses, the bars yield at about 320 MPa, which rounds the loops. Only a
+test with a reversal shows that. The method was also run on 24 scrap-bar pull tests; those parameters are predictions, with no cyclic
+test to check them.
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
