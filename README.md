@@ -319,7 +319,7 @@ Much of the V12 error sat in the loop corners, where the bar yields again after 
 V13 borrows it and lets the pull test set strength and hardening. Nothing was tuned on the rebar
 ([V13](docs/protocols/V13_PROTOCOL.md), [results](docs/results/v13-results.md)).
 
-| Route, Kashani L/D 5 bars at 1-3 % strain | Loop error | No hardening | Better in |
+| Route, Kashani L/D 5 bars at 1-3 % strain | Loop error | Flat-after-yield guess | Better in |
 |---|---|---|---|
 | Giuffre-Menegotto-Pinto, constants published by Dhakal and Maekawa (2002) | 8.2 % | 18.0 % | 12 of 12 |
 | Chaboche, corner shape learned from 31 structural steels | 11.7 % | 18.0 % | 10 of 12 |
@@ -462,6 +462,11 @@ with the constants of Dhakal and Maekawa (2002). Against 24 Kashani et al. (2019
 | 4-5 % | 8 | 12 % | -6 % (11 %) | +17 % (26 %) | -5 % (10 %) |
 | 6 % | 4 | 18 % | -3 % (4 %) | +32 % (33 %) | +3 % (4 %) |
 
+<p align="center">
+  <img src="figures/v13-loops-2pct.png" width="80%" alt="Measured and predicted loops at 2 % strain for four bar diameters">
+</p>
+
+Every bar, drawn over its measured loops: [report (PDF)](docs/results/published_curve_report.pdf).
 Plus means predicted too high. It has no buckling, softening or fracture, and one rebar grade was tested. For steels whose peak stress is
 above 1.2 times yield it is untested on rebar, and was poor on structural steels.
 
