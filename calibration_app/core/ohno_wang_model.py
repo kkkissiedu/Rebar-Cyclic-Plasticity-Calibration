@@ -239,19 +239,15 @@ class OhnoWangModel(CyclicPlasticityModel):
         2002 use m1=1, m2=2, m3=5 for 316L). Q negative allowed (cyclic
         softening); Q=0 gives the pure OW-I 1993 model."""
         b: dict = {}
-        b["Q_inf"] = (-250.0, 230.0)
-        b["b"] = (0.1, 15.0)
-        per_term = [
-            ((1_000.0, 60_000.0), (10.0, 200.0), (0.5, 20.0)),  # C1, r1, m1 (fast)
-            ((500.0, 20_000.0), (5.0, 150.0), (0.5, 20.0)),
-            ((200.0, 8_000.0), (2.0, 100.0), (0.5, 20.0)),
-            ((100.0, 4_000.0), (1.0, 60.0), (0.5, 20.0)),
-        ]
+        # Audit 2026-12-11 (DEFAULTS_REGISTER 8): boxes widened from the
+        # per-term literature envelope (Q -250..230, b 0.1-15, C1 1e3-6e4,
+        # r1 10-200, m 0.5-20) so the data decides.
+        b["Q_inf"] = (-500.0, 1000.0)
+        b["b"] = (0.1, 60.0)
         for k in range(self.n_backstresses):
-            cb, rb, mb = per_term[k]
-            b[f"C{k+1}"] = cb
-            b[f"r{k+1}"] = rb
-            b[f"m{k+1}"] = mb
+            b[f"C{k+1}"] = (10.0, 1.0e6)
+            b[f"r{k+1}"] = (0.1, 1000.0)
+            b[f"m{k+1}"] = (0.5, 50.0)
         return b
 
 

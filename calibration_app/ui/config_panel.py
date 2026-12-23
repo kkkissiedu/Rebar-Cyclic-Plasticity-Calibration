@@ -134,7 +134,7 @@ class ConfigPanel:
                          "starting values that bound the search, not material properties: a fitted value "
                          "sitting on a limit only reflects that limit.")
         ttk.Label(yc, text="lower:").grid(row=0, column=1, sticky="e", padx=2)
-        self.var_sy0_lower = tk.DoubleVar(value=150.0)
+        self.var_sy0_lower = tk.DoubleVar(value=1.0)   # was 150 (no source); upper limit = peak stress of the fitted cycles
         ttk.Entry(yc, textvariable=self.var_sy0_lower, width=8).grid(row=0, column=2, padx=2)
         r += 1
 
@@ -220,6 +220,27 @@ class ConfigPanel:
         self.var_trials = _slider(self._adv, a, "Bayesian trials", 20, 1000, 200,
                                   on_change=self._update_hints); a += 1
         self.var_topm = _slider(self._adv, a, "ABAQUS top-M verify", 1, 10, 3); a += 1
+        # Audit 2026-12-11 options (DEFAULTS_REGISTER 7, 12, 13)
+        self.var_calib_E = tk.BooleanVar(value=False)
+        chk_E = ttk.Checkbutton(self._adv, text="Fit elastic modulus E (surrogate only)",
+                                variable=self.var_calib_E)
+        chk_E.grid(row=a, column=0, columnspan=2, sticky="w", padx=4); a += 1
+        Tooltip(chk_E, "Search E in 20-300 GPa instead of fixing it. Use when strain comes from actuator/"
+                       "LVDT displacement (apparent modulus 55-75 GPa in the Kashani data). The fitted E "
+                       "absorbs load-train compliance; cyclic yield and hardening stay exploratory.")
+        self.var_log = tk.BooleanVar(value=True)
+        ttk.Checkbutton(self._adv, text="Log-space search for wide parameter ranges",
+                        variable=self.var_log).grid(row=a, column=0, columnspan=2, sticky="w", padx=4); a += 1
+        self.var_seed = tk.IntVar(value=42)
+        ttk.Label(self._adv, text="Random seed").grid(row=a, column=0, sticky="w", padx=4)
+        ttk.Spinbox(self._adv, from_=0, to=9999, width=8, textvariable=self.var_seed
+                    ).grid(row=a, column=1, sticky="w", padx=4); a += 1
+        # Joint multi-amplitude fit: extra CSVs share one parameter set (surrogate only)
+        self.var_extra = tk.StringVar(value="")
+        ttk.Label(self._adv, text="Joint fit: extra files").grid(row=a, column=0, sticky="w", padx=4)
+        ttk.Entry(self._adv, textvariable=self.var_extra, width=18).grid(row=a, column=1, sticky="we", padx=4)
+        ttk.Button(self._adv, text="Add...", width=6, command=self._browse_extra
+                   ).grid(row=a, column=2, padx=2); a += 1
         self.var_weight = tk.BooleanVar(value=False)   # off by default: the weight does not cover the reversals (audit B5)
         ttk.Checkbutton(self._adv, text="Weight reversal regions (1.5x)",
                         variable=self.var_weight).grid(row=a, column=0, columnspan=2, sticky="w", padx=4); a += 1
@@ -346,6 +367,10 @@ class ConfigPanel:
             "n_trials": int(self.var_trials.get()),
             "abaqus_top_m": int(self.var_topm.get()),
             "weight_reversals": bool(self.var_weight.get()),
+            "calibrate_E": bool(self.var_calib_E.get()),
+            "log_search": bool(self.var_log.get()),
+            "seed": int(self.var_seed.get()),
+            "extra_data_files": [p for p in self.var_extra.get().split(";") if p.strip()],
             "run_stage3": bool(self.var_stage3.get()),
             "cae_path": self.var_cae_path.get().strip(),
         }
@@ -361,6 +386,7 @@ class ConfigPanel:
             "run_all_models": self.var_run_all,
             "calibrate_sy0": self.var_calib_sy0, "sy0_lower": self.var_sy0_lower,
             "E_modulus": self.var_E,
+            "calibrate_E": self.var_calib_E, "log_search": self.var_log, "seed": self.var_seed,
             "material_description": self.var_material_desc,
         }
         for key, var in mapping.items():
@@ -369,6 +395,8 @@ class ConfigPanel:
                     var.set(cfg[key])
                 except Exception:
                     pass
+        if cfg.get("extra_data_files"):
+            self.var_extra.set(";".join(cfg["extra_data_files"]))
         self._on_backend(); self._update_hints()
 
     # -- display helpers -----------------------------------------------------
@@ -391,6 +419,13 @@ class ConfigPanel:
                                   style="Warn.TLabel" if (warn or strain_pct is None) else "Muted.TLabel")
 
     # -- internal callbacks --------------------------------------------------
+    def _browse_extra(self) -> None:
+        from tkinter import filedialog
+        paths = filedialog.askopenfilenames(title="Extra amplitude CSVs for joint fit",
+                                            filetypes=[("CSV", "*.csv"), ("All", "*.*")])
+        if paths:
+            self.var_extra.set(";".join(paths))
+
     def _update_hints(self) -> None:
         n = 2 ** int(self.var_sobol.get())
         self.lbl_hint_de.configure(text=f"{n} samples -> {int(self.var_de_maxiter.get())} DE iters")

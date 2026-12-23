@@ -345,22 +345,20 @@ class ChabocheModel(CyclicPlasticityModel):
         and meant to be widened by the user for batch-variable scrap rebar."""
         b: dict[str, tuple[float, float]] = {}
         # Per-backstress bounds. Term 1 = fast (near-yield), later terms slower.
-        per_term = [
-            ((2_000.0, 30_000.0), (15.0, 800.0)),   # C1, gamma1  (Krolo 2016; Hartloper 2021)
-            ((500.0, 10_000.0), (2.0, 350.0)),      # C2, gamma2  (Q235; S275; UVC)
-            ((200.0, 5_000.0), (1.0, 100.0)),       # C3, gamma3  (S355; SA508)
-            ((100.0, 3_000.0), (0.5, 60.0)),        # C4, gamma4  (near-linear tail)
-        ]
+        # Audit 2026-12-11 (DEFAULTS_REGISTER 8, 9, 4): the earlier boxes were
+        # structural-steel literature ranges (C1 2000-30000, gamma1 15-800, ...)
+        # and fits sat on them (C1/C2 on their upper limits, Q_inf and b on
+        # limits in V3/V6). Wide boxes in the style of the UVC calibration
+        # papers (V5 used C in [1, 1e6]) so the data, not the box, decides.
+        # Sampled in log space by the pipeline (ratio > 10). The same box is
+        # used for every backstress; ordering is not imposed.
         for k in range(self.n_backstresses):
-            (cb, gb) = per_term[k]
-            b[f"C{k+1}"] = cb
-            b[f"gamma{k+1}"] = gb
-        b["Q_inf"] = (-250.0, 230.0)   # negative allowed (cyclic softening)
-        # Isotropic saturation rate. Literature for structural/rebar-class steel
-        # clusters at b ~ 3-14 (S355 3.2, S275 4.4, UVC 0.11-14.1); Q235's b=40
-        # is an outlier, so the default ceiling is 15. Lower the upper bound in
-        # the UI (e.g. 8) for a more classic low-b fit at a small RMSE cost.
-        b["b"] = (1.0, 15.0)
+            b[f"C{k+1}"] = (10.0, 1.0e6)        # MPa
+            b[f"gamma{k+1}"] = (0.1, 1.0e4)     # dimensionless
+        b["Q_inf"] = (-500.0, 1000.0)  # MPa; negative allowed (cyclic softening, Chaboche 2008 Eq. 27 with Q<0)
+        # Isotropic saturation rate; upper limit equals the gate's MAX_B window
+        # (physics_gate.MAX_B) which clips b regardless of the box.
+        b["b"] = (0.1, 60.0)
         return b
 
 

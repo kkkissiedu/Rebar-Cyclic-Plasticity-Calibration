@@ -38,6 +38,7 @@ from . import objective as objective_mod
 from . import search as search_mod
 from . import surrogate as surrogate_mod
 from .abaqus_runner import FEBackend
+from . import data_loader as data_loader_mod
 from .data_loader import slice_window
 from ..utils.physics_gate import DataContext, PhysicsGate
 
@@ -124,6 +125,26 @@ class CalibrationPipeline:
             [{"measured_peak_stress": float(np.max(np.abs(window["stress"])))}], sigma_y0=self.sy0)
         gate = PhysicsGate(ctx)
 
+        # Joint multi-amplitude fit (audit 2026-12-11; scripts/run_joint.py):
+        # extra amplitude files share ONE parameter set (and sigma_y0 / E).
+        # Objective = mean of the per-file scores. Surrogate backend only.
+        extra_windows, extra_gates = [], []
+        extra_files = [p for p in (cfg.get("extra_data_files") or []) if p]
+        if extra_files and cfg["backend"] == "fe":
+            self._status(f"[{key}] extra data files ignored: joint fit is surrogate-only.")
+            extra_files = []
+        for path in extra_files:
+            d = data_loader_mod.load_any_experimental(
+                path, gauge_length_mm=cfg["gauge_length_mm"],
+                bar_diameter_mm=cfg["diameter_mm"], sigma_y0=self.sy0)
+            w = slice_window(d, cfg["n_fit"])
+            extra_windows.append(w)
+            extra_gates.append(PhysicsGate(DataContext.from_datasets(
+                [{"measured_peak_stress": float(np.max(np.abs(w["stress"])))}], sigma_y0=self.sy0)))
+            self._status(f"[{key}] joint fit includes {os.path.basename(path)}")
+        all_windows = [window] + extra_windows
+        all_gates = [gate] + extra_gates
+
         # Per-model bounds: the user's config bounds where the parameter name
         # matches (the selected model), otherwise the model's own literature
         # defaults -- required so a run-all comparison uses each model's bounds.
@@ -144,20 +165,47 @@ class CalibrationPipeline:
         # enters (Bauschinger effect), so it is fit in [sy0_lower, sigma_y0].
         calib_sy0 = bool(cfg.get("calibrate_sy0"))
         sy0_fixed = self.sy0
-        sy0_lower = float(cfg.get("sy0_lower", 150.0))
+        # Audit 2026-12-11 (DEFAULTS_REGISTER 5, 6): no grade-tied limits. The
+        # cyclic yield is searched from ~0 up to the largest stress in the
+        # calibration window (a yield radius cannot exceed the peak stress)
+        # unless the user sets sy0_lower / sy0_upper explicitly.
+        peak_win = max(float(np.max(np.abs(w["stress"]))) for w in all_windows)
+        sy0_lower = float(cfg.get("sy0_lower") or 1.0)
+        sy0_upper = float(cfg.get("sy0_upper") or peak_win)
+        # Optional fit of the elastic modulus (DEFAULTS_REGISTER 7): with
+        # LVDT/actuator strain the loops show an apparent modulus well below
+        # the material's. UVC practice fits E in [100, 300] GPa. Surrogate
+        # backend only (the FE decks take a fixed E).
+        calib_E = bool(cfg.get("calibrate_E")) and cfg["backend"] != "fe"
+        if cfg.get("calibrate_E") and not calib_E:
+            self._status(f"[{key}] calibrate_E ignored: FE backend uses a fixed E.")
+        E_lo, E_hi = (float(v) for v in cfg.get("E_bounds") or (20_000.0, 300_000.0))
         chaboche_bounds = [model_bounds[n] for n in model.param_names]
+        # Log-space search for model parameters spanning > 10x (DEFAULTS_REGISTER 12).
+        use_log = bool(cfg.get("log_search", True))
+        log_flags = [use_log and lo > 0 and hi / lo > 10.0 for lo, hi in chaboche_bounds]
+        search_names, search_bounds = [], []
         if calib_sy0:
-            search_names = ["sigma_y0"] + list(model.param_names)
-            search_bounds = [(sy0_lower, sy0_fixed)] + chaboche_bounds
-        else:
-            search_names = list(model.param_names)
-            search_bounds = chaboche_bounds
+            search_names.append("sigma_y0"); search_bounds.append((sy0_lower, sy0_upper))
+        if calib_E:
+            search_names.append("E"); search_bounds.append((E_lo, E_hi))
+        n_lead = len(search_names)
+        for n, (lo, hi), lg in zip(model.param_names, chaboche_bounds, log_flags):
+            search_names.append(n)
+            search_bounds.append((float(np.log(lo)), float(np.log(hi))) if lg else (lo, hi))
 
         def split(x):
-            """Split a search vector into (sigma_y0, chaboche_params)."""
+            """Split a search vector into (sigma_y0, E, model_params), undoing the log transform."""
+            i = 0
+            sy0c = sy0_fixed
+            Ec = self.E
             if calib_sy0:
-                return float(x[0]), tuple(x[1:])
-            return sy0_fixed, tuple(x)
+                sy0c = float(x[i]); i += 1
+            if calib_E:
+                Ec = float(x[i]); i += 1
+            p = tuple(float(np.exp(v)) if lg else float(v)
+                      for v, lg in zip(x[n_lead:], log_flags))
+            return sy0c, Ec, p
 
         # -- evaluate callable (backend-specific) ---------------------------
         if cfg["backend"] == "fe":
@@ -170,24 +218,27 @@ class CalibrationPipeline:
                 weight_reversals=cfg["weight_reversals"])
 
             def evaluate(x):
-                sy0c, p = split(x)
+                sy0c, _Ec, p = split(x)
                 return fe.evaluate(gate.project(model, p, sy0c), sy0=sy0c)
         else:
             def evaluate(x):
-                sy0c, p = split(x)
-                return objective_mod.evaluate_surrogate(
-                    model, p, window, gate, E=self.E, sy0=sy0c,
-                    weight_reversals=cfg["weight_reversals"])
+                sy0c, Ec, p = split(x)
+                return float(np.mean([
+                    objective_mod.evaluate_surrogate(
+                        model, p, w, g, E=Ec, sy0=sy0c,
+                        weight_reversals=cfg["weight_reversals"])
+                    for w, g in zip(all_windows, all_gates)]))
 
         # -- display curve helper (always surrogate, cheap) -----------------
-        def curve(sy0c, params):
+        def curve(sy0c, params, Ec=None):
+            Ec = self.E if Ec is None else Ec
             burn = display_window.get("burnin_strain")
             strain = display_window["strain"]
             if burn is not None and np.size(burn) > 0:
                 full = np.concatenate([np.asarray(burn), strain])
-                sig = model.simulate(full, params, E=self.E, sy0=sy0c)[np.size(burn):]
+                sig = model.simulate(full, params, E=Ec, sy0=sy0c)[np.size(burn):]
             else:
-                sig = model.simulate(strain, params, E=self.E, sy0=sy0c)
+                sig = model.simulate(strain, params, E=Ec, sy0=sy0c)
             return strain, sig
 
         # -- progress handler shared by both stages -------------------------
@@ -195,10 +246,10 @@ class CalibrationPipeline:
             def _p(rec: search_mod.EvalRecord):
                 # The objective simulated the PROJECTED params at the candidate's
                 # sigma_y0, so report/record those, not the raw box point.
-                sy0c, raw_p = split(rec.params)
+                sy0c, Ec, raw_p = split(rec.params)
                 proj = tuple(gate.project(model, raw_p, sy0c))
                 eval_counter["n"] += 1
-                log_params = ([sy0c] + list(proj)) if calib_sy0 else proj
+                log_params = tuple(([sy0c] if calib_sy0 else []) + ([Ec] if calib_E else []) + list(proj))
                 session.record_eval(eval_counter["n"], rec.stage, rec.objective,
                                     cfg["backend"], rec.wall_s, log_params)
                 improved = False
@@ -217,16 +268,18 @@ class CalibrationPipeline:
                             "** Bauschinger_ratio:  %.3f  (cyclic / monotonic)\n"
                             % (sy0_fixed, sy0c, ratio))
                     block = header + model.material_block(
-                        proj, E=self.E, nu=self.nu, sy0=sy0c, name="STEEL")
+                        proj, E=Ec, nu=self.nu, sy0=sy0c, name="STEEL")
                     improved = session.update_best(proj, rec.objective,
                                                    cfg["backend"], block)
                     session.state["best_sigma_y0"] = float(sy0c)
+                    session.state["best_E"] = float(Ec)
+                    session.state["gate_warnings"] = gate.warnings(model, proj, sy0c)
                     session.state["sigma_y0_monotonic"] = float(sy0_fixed)
                     if calib_sy0 and sy0_fixed:
                         session.state["bauschinger_ratio"] = float(sy0c / sy0_fixed)
                     session.save()
                     try:
-                        s, sig = curve(sy0c, proj)
+                        s, sig = curve(sy0c, proj, Ec)
                         if np.all(np.isfinite(sig)):
                             best_curve = (s * 100.0, sig)
                     except Exception:
@@ -234,7 +287,7 @@ class CalibrationPipeline:
                 last_curve = None
                 if eval_counter["n"] % LAST_CURVE_EVERY == 0:
                     try:
-                        s, sig = curve(sy0c, proj)
+                        s, sig = curve(sy0c, proj, Ec)
                         if np.all(np.isfinite(sig)):
                             last_curve = (s * 100.0, sig)
                     except Exception:
@@ -260,7 +313,8 @@ class CalibrationPipeline:
                    elapsed=0.0)
         seeds, s1 = search_mod.sobol_seed(
             evaluate, search_bounds, n_samples=n_samples, top_k=1,
-            progress=make_progress(n_samples), stop=self.stop)
+            progress=make_progress(n_samples), stop=self.stop,
+            seed=int(cfg.get("seed", 42)))
         self._send("stage", key="sobol",
                    status="DONE" if not s1.stopped else "FAILED",
                    done=s1.n_evals, total=n_samples,
@@ -278,14 +332,16 @@ class CalibrationPipeline:
             self._send("stage", key="bayesian", status="RUNNING", done=0, total=total2)
             s2 = search_mod.run_bayesian(
                 evaluate, search_bounds, search_names,
-                n_trials=total2, x0=x0, progress=make_progress(total2), stop=self.stop)
+                n_trials=total2, x0=x0, progress=make_progress(total2), stop=self.stop,
+                seed=int(cfg.get("seed", 42)))
         else:
             dim = len(search_bounds)
             total2 = int(cfg["de_maxiter"]) * int(cfg["de_popsize"]) * dim
             self._send("stage", key="de", status="RUNNING", done=0, total=total2)
             s2 = search_mod.run_differential_evolution(
                 evaluate, search_bounds, x0=x0, maxiter=cfg["de_maxiter"],
-                popsize=cfg["de_popsize"], progress=make_progress(total2), stop=self.stop)
+                popsize=cfg["de_popsize"], progress=make_progress(total2), stop=self.stop,
+                seed=int(cfg.get("seed", 42)))
         self._send("stage", key=cfg["optimiser"],
                    status="DONE" if not s2.stopped else "FAILED",
                    done=s2.n_evals, total=total2,
@@ -318,7 +374,7 @@ class CalibrationPipeline:
                    total=cfg["abaqus_top_m"])
         fe = FEBackend(
             model, window, work_dir=session.abaqus_dir, abaqus_cmd="abaqus",
-            E=self.E, nu=self.nu, sy0=self.sy0,
+            E=session.state.get("best_E") or self.E, nu=self.nu, sy0=self.sy0,
             gauge_length_mm=cfg["gauge_length_mm"], amp_mm=amp_mm,
             n_cycles=len(window["target_cycles"]),
             loading_mode=self.data.get("loading_mode", "cyclic"),
@@ -364,6 +420,7 @@ class CalibrationPipeline:
         session.set_stage("done")
         best_params = session.state.get("best_params")
         best_sy0 = session.state.get("best_sigma_y0") or self.sy0
+        best_E = session.state.get("best_E") or self.E
         best_curve = None
         peak_t = peak_c = None
         if best_params:
@@ -373,9 +430,9 @@ class CalibrationPipeline:
                 strain = dw["strain"]
                 if burn is not None and np.size(burn) > 0:
                     full = np.concatenate([np.asarray(burn), strain])
-                    sig = model.simulate(full, best_params, E=self.E, sy0=best_sy0)[np.size(burn):]
+                    sig = model.simulate(full, best_params, E=best_E, sy0=best_sy0)[np.size(burn):]
                 else:
-                    sig = model.simulate(strain, best_params, E=self.E, sy0=best_sy0)
+                    sig = model.simulate(strain, best_params, E=best_E, sy0=best_sy0)
                 if np.all(np.isfinite(sig)):
                     best_curve = (strain * 100.0, sig)
                     peak_t, peak_c = float(np.max(sig)), float(np.min(sig))

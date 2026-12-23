@@ -116,7 +116,9 @@ def build_transfer_config(state: dict, cae_path: str,
 
     # Apparent modulus (session config "E_modulus") when the calibration used
     # one; default stays the handbook 200 GPa.
-    E_MOD, NU = float(cfg.get("E_modulus") or 200000.0), 0.3
+    # A fitted E (state["best_E"], set when calibrate_E was on) wins over the
+    # configured fixed value.
+    E_MOD, NU = float(state.get("best_E") or cfg.get("E_modulus") or 200000.0), 0.3
     best_f = [float(v) for v in best]
     if model_key == "chaboche":
         # Param vector: (C1, g1, ..., CN, gN, Q, b) -- surrogate.py order.

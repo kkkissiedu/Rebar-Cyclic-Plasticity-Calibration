@@ -63,6 +63,11 @@ DEFAULT_MIN_YIELD_FRACTION: float = 0.35
 #: min_yield_fraction - guards against a degenerate "no yield left" fit.
 ABSOLUTE_MIN_YIELD_FRACTION: float = 0.15
 
+#: When the yield-floor constraint is not enforced, only keep the saturated
+#: yield strictly positive (sigma_y0 + Q_inf >= 1 % of sigma_y0), so the
+#: surrogate never sees a non-positive yield radius.
+NONNEG_YIELD_FRACTION: float = 0.01
+
 #: Minimum ratio gamma_k / gamma_{k+1} between successive backstresses.
 #: Chaboche's multi-kinematic decomposition (Chaboche 1986, Int. J.
 #: Plasticity 2, Eq. 5: sum of N Armstrong-Frederick terms) is only
@@ -156,11 +161,21 @@ class PhysicsGate:
     max_saturation_factor: float = MAX_SATURATION_FACTOR
     min_b: float = MIN_B
     max_b: float = MAX_B
+    # Audit 2026-12-11 (DEFAULTS_REGISTER items 1-3): the three constraints
+    # below have no published source and were tuned on one dataset (the
+    # saturation cap rejected the true parameters in a synthetic recovery
+    # test). They default to OFF and are reported by warnings() instead.
+    enforce_gamma_ratio: bool = False
+    enforce_saturation_cap: bool = False
+    enforce_yield_floor: bool = False
     _yield_fraction: float = field(init=False)
 
     def __post_init__(self) -> None:
-        self._yield_fraction = max(self.min_yield_fraction,
-                                   ABSOLUTE_MIN_YIELD_FRACTION)
+        if self.enforce_yield_floor:
+            self._yield_fraction = max(self.min_yield_fraction,
+                                       ABSOLUTE_MIN_YIELD_FRACTION)
+        else:
+            self._yield_fraction = NONNEG_YIELD_FRACTION
 
     # -- name-convention parsing (model-agnostic for backstress models) ------
     @staticmethod
@@ -239,6 +254,8 @@ class PhysicsGate:
             ((int(_G_RE.match(n).group(1)), i) for n, i in pos.items()
              if _G_RE.match(n)))
         for (_, i_prev), (_, i_next) in zip(g_idx, g_idx[1:]):
+            if not self.enforce_gamma_ratio:
+                break
             cap_g = vals[i_prev] / MIN_GAMMA_RATIO
             if vals[i_next] > cap_g:
                 vals[i_next] = max(cap_g, MIN_GAMMA)
@@ -252,7 +269,7 @@ class PhysicsGate:
                 vals[pos["Q_inf"]] = q_min
 
         sat = self._kinematic_saturation(names, vals)  # 4. saturation cap
-        if sat is not None and sat > 0.0:
+        if self.enforce_saturation_cap and sat is not None and sat > 0.0:
             cap = self.max_saturation_factor * self._headroom(sy0)
             if sat > cap:
                 scale = cap / sat
@@ -283,7 +300,7 @@ class PhysicsGate:
             ((int(_G_RE.match(n).group(1)), float(v))
              for n, v in zip(names, params) if _G_RE.match(n)))
         for (k_prev, g_prev), (k_next, g_next) in zip(gammas, gammas[1:]):
-            if g_next > g_prev / MIN_GAMMA_RATIO:
+            if self.enforce_gamma_ratio and g_next > g_prev / MIN_GAMMA_RATIO:
                 return (f"gamma{k_next}={g_next:.3g} not separated from "
                         f"gamma{k_prev}={g_prev:.3g} (need ratio >= "
                         f"{MIN_GAMMA_RATIO:g}; backstresses must cover "
@@ -296,7 +313,7 @@ class PhysicsGate:
 
         # 3. kinematic saturation vs observed hardening headroom
         sat = self._kinematic_saturation(names, params)
-        if sat is not None:
+        if self.enforce_saturation_cap and sat is not None:
             cap = self.max_saturation_factor * self._headroom(sy0)
             if sat > cap:
                 return (f"kinematic saturation {sat:.0f} MPa exceeds "
@@ -311,6 +328,38 @@ class PhysicsGate:
                         f"{self._yield_fraction:.0%} of sigma_y0 ({sy0:.0f})")
 
         return None
+
+    def warnings(self, model, params: Sequence[float], sy0: float = None) -> list[str]:
+        """Report the three audit-demoted constraints as warnings, never as
+        rejections. Use on a FINISHED fit so the user sees a flagged result
+        instead of a silently constrained one.
+
+        Flags: gamma ratio below MIN_GAMMA_RATIO (backstresses not distinct),
+        kinematic saturation above MAX_SATURATION_FACTOR x observed headroom,
+        saturated yield below DEFAULT_MIN_YIELD_FRACTION x sigma_y0.
+        """
+        names = tuple(model.param_names)
+        if sy0 is None:
+            sy0 = self.data.sigma_y0
+        out: list[str] = []
+        gammas = sorted(
+            ((int(_G_RE.match(n).group(1)), float(v))
+             for n, v in zip(names, params) if _G_RE.match(n)))
+        for (k0, g0), (k1, g1) in zip(gammas, gammas[1:]):
+            if g1 > 0 and g0 / g1 < MIN_GAMMA_RATIO:
+                out.append(f"gamma{k0}/gamma{k1} = {g0 / g1:.2f} < {MIN_GAMMA_RATIO:g}: "
+                           f"backstresses not distinct (parameters may be unidentified)")
+        sat = self._kinematic_saturation(names, params)
+        if sat is not None:
+            cap = self.max_saturation_factor * self._headroom(sy0)
+            if sat > cap:
+                out.append(f"kinematic saturation {sat:.0f} MPa exceeds "
+                           f"{self.max_saturation_factor}x observed stress-above-yield ({cap:.0f} MPa)")
+        Q = self._get(names, params, "Q_inf")
+        if Q is not None and (sy0 + Q) < DEFAULT_MIN_YIELD_FRACTION * sy0:
+            out.append(f"saturated yield {sy0 + Q:.0f} MPa below "
+                       f"{DEFAULT_MIN_YIELD_FRACTION:.0%} of sigma_y0 ({sy0:.0f})")
+        return out
 
 
 def validate_startup(sigma_y0: float, measured_peak_stress: float) -> list[str]:

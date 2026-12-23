@@ -255,21 +255,18 @@ class UVCModel(CyclicPlasticityModel):
         """Provisional bounds from Hartloper et al. 2021 UVC-calibrated
         structural steels (refined in uvc_reference.md). D lower bound is 0 so
         the yield plateau can be suppressed for plateau-free scrap rebar."""
+        # Audit 2026-12-11 (DEFAULTS_REGISTER 8): widened from the structural-
+        # steel envelope (Q 0-250, b 0.1-15, C1 2000-30000, gamma1 50-400, ...)
+        # so the data, not the box, decides. Q keeps its lower limit 0 (the UVC
+        # form has non-softening isotropic hardening; Hartloper 2021).
         b: dict = {}
-        b["Q_inf"] = (0.0, 250.0)     # UVC Q ~ 134-228 across 9 steels
-        b["b"] = (0.1, 15.0)          # UVC b ~ 0.11-14.1
-        b["D"] = (0.0, 200.0)         # plateau magnitude; 0 = no plateau
-        b["a"] = (1.0, 300.0)         # plateau decay rate (a > b typically)
-        per_term = [
-            ((2_000.0, 30_000.0), (50.0, 400.0)),   # C1 ~17.7k-28.5k, g1 ~199-315
-            ((500.0, 5_000.0), (2.0, 50.0)),        # C2 ~1.35k-2.57k, g2 ~6.2-24.7
-            ((200.0, 3_000.0), (1.0, 40.0)),
-            ((100.0, 2_000.0), (0.5, 30.0)),
-        ]
+        b["Q_inf"] = (0.0, 1000.0)
+        b["b"] = (0.1, 60.0)
+        b["D"] = (0.0, 500.0)         # plateau magnitude; 0 = no plateau
+        b["a"] = (1.0, 1000.0)        # plateau decay rate
         for k in range(self.n_backstresses):
-            cb, gb = per_term[k]
-            b[f"C{k+1}"] = cb
-            b[f"gamma{k+1}"] = gb
+            b[f"C{k+1}"] = (10.0, 1.0e6)
+            b[f"gamma{k+1}"] = (0.1, 1.0e4)
         return b
 
 
