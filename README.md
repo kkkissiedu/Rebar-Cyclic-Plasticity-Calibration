@@ -402,42 +402,19 @@ Fitted to the 120 tests of Kashani et al. (2019). Each group below was left out 
 | One L/D | 99 % | 2.1x | 90 % | 4.4x |
 | One strain amplitude | 98 % | 2.1x | 94 % | 3.6x |
 
-Similar bars tested once each already differ by about this much, so a better equation is not possible on these data. The form was
+Similar bars tested once each already differ by about this much, so no equation can do much better on these data. The form was
 chosen after looking at this data set, so there was no unseen final test. It is a fitted surface: do not use it outside 1-6 %
 strain, L/D 5-15 or D 10-20 mm, or for another steel.
 
-## Predictor (V7): life, peak-stress decay and loops from D, L/D and strain amplitude
+## Withdrawn: the V7 predictor
 
-Open **Predict...** in the top bar, or call `calibration_app.predictor.predict_bar(D_mm, L_over_D, amplitude_pct, fy_mpa=540)`.
-
-Equations (all constants are in `calibration_app/predictor/predictor_params.json`):
-
-- Buckling parameter: `lp = (L/D) * sqrt(fy / 100)` (Dhakal and Maekawa form, as used by Kashani et al. 2019).
-- Life: `eps_a = eps_f * (2 Nf)^alpha`, with `ln eps_f = c0 + c1 lp + c2 D` and `alpha = a0 + a1 lp + a2 D` (Koh-Stephens form).
-- Cycle-2 peaks: `ln sigma_2 = b0 + b1 ln(eps_a) (+ b2 lp)`, separately for tension and compression.
-- Decay: `sigma(n) = sigma_2 * g(n / Nf)`, an empirical master curve with coefficients linear in 1, L/D and amplitude.
-- Loops: Chaboche (N = 2) core integrated numerically, elastic slope from machine compliance `1/E_app = 1/E_bar + (pi D / (4 L/D)) / k_m`,
-  distorted for buckling and averaged over the log-normal life scatter (ASTM E739 treatment).
-
-Fitted on one steel (B500C, Kashani et al. 2019; D 10 to 20 mm, L/D 5 to 15, 1 to 6 % strain, LVDT strain). The shipped parameters are the same
-procedure refitted on all 120 files; the validation in `docs/protocols/V7_PROTOCOL.md` (sealed 16 mm bars: median loop error 39 MPa against 94 MPa for the
-no-degradation baseline, life within a factor of 2 for all 30 bars) refers to the 90-file fit. Weak spot: L/D 5 at 4 to 6 % strain is worse than the baseline.
-Use on another steel is untested; the factors `f_s` (stress level) and `f_e` (life) exist for rescaling from a few tests but are not validated on a second steel.
-See `docs/protocols/V7_EVIDENCE.md` for the evidence behind every component.
-
-Export: in the Predict window, **Export CSV...** writes `Time, Cycle, Position mm, Load kN, Strain %, Stress MPa` (the actuator channels laid out like the
-Kashani test files, 20 s per cycle, with the inputs and warnings as `#` comment lines); **Export PNG...** writes `<name>_loops.png` and `<name>_peaks.png`.
-The "Cycles" box picks which cycles to export (blank = cycle 2 and four points of the predicted life).
-
-![Predictor example](figures/predictor-example.png)
-
-Steel presets: the Predict window has a "Steel preset" list. The default is the fitted steel (f_s = f_e = 1). The four scrap-source presets (sources A to D)
-set f_s from each source's measured peak stress in tension against the B500C values of Moodley et al. (2024); f_e stays 1. These factors are HYPOTHESES from
-monotonic tests only. No cyclic test of those bars has checked them, and the match of the Moodley bars to the Kashani bars is not confirmed. Presets live in
-`calibration_app/predictor/scrap_presets.json`; replace them once cyclic tests of the scrap bars exist.
+The V7 predictor (life, peak decay and loops from D, L/D and strain) was removed from the app in December 2026. An audit found that
+simply averaging similar bars (same L/D, strain and cycle) predicts the held-out 16 mm loops better: 11.5 MPa median error against 39.1.
+The earlier comparison, 39 against 94 MPa, used too weak a baseline. The scrap-bar presets went with it: they were untested guesses
+from pull tests. For life, use the equation above.
+The code is in the git history (commit 2170c02); protocol and results stay in `docs/protocols/`.
 
 Scrap-bar tension tests: `scripts/uts_parse.py` reads universal-testing-machine exports (force, stress, crosshead and extensometer channels) and writes a per-bar
 table with quality flags; the folder is set with `UNIAXIAL_DIR` and the files are not in this repository. The extensometer gauge length is not recorded, so each
 elastic slope is converted to an implied gauge length assuming E = 200 GPa; the clean fits cluster at about 50 mm, and bars whose extensometer is missing, noisy or
-inconsistent (about two thirds of the 30 bars) are flagged and used for strength only. Aborted tests are flagged. `scripts/scrap_factors.py` turns the per-source mean
-peak stress into the preset factors against the B500C tension values of Moodley et al. (2024).
+inconsistent (about two thirds of the 30 bars) are flagged and used for strength only. Aborted tests are flagged.
