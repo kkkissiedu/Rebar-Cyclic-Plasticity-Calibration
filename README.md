@@ -279,6 +279,21 @@ comparable. Two input-file bugs in the 12 mm coupon runs were found and fixed du
 name, then a node list read as a range); the failed and invalid records are archived and logged as deviations in the
 protocol, and only the final runs are reported.
 
+### Can a pull test replace a cyclic test? (V10, V11)
+
+A pull test alone cannot separate the two kinds of hardening: two parameter sets with pull curves 0.004 MPa apart give loops 158 MPa
+apart. Extra information is needed. Tested on 31 structural steels in 10 families, each family predicted from the others
+([V10](docs/protocols/V10_PROTOCOL.md), [V11](docs/protocols/V11_PROTOCOL.md), [results](docs/results/v11-results.md)):
+
+| What is known about the steel | Loop error | No hardening | One full cyclic test |
+|---|---|---|---|
+| Pull test, free fit | 34.9 % | 25.3 % | 11.6 % |
+| Pull test, one backstress, published constraints (RESSPyLab, 2021) | 15.2 % | 25.3 % | 11.6 % |
+| Pull test + one pull-then-compress leg, constrained (exploratory) | 10.0 % | 28.6 % | 13.4 % |
+
+The last row covers 5 families and was added after the other results were seen. V10 first described two load paths wrongly; the
+correction is in its [report](docs/results/v10-report.md).
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
