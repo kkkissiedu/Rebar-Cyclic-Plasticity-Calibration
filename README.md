@@ -313,6 +313,29 @@ A pull test shows yield near 540-580 MPa. After the load reverses, the bars yiel
 test with a reversal shows that. The method was also run on 24 scrap-bar pull tests; those parameters are predictions, with no cyclic
 test to check them.
 
+### Pull tests only, with a borrowed corner shape (V13)
+
+Much of the V12 error sat in the loop corners, where the bar yields again after a reversal. A pull test cannot measure that shape, so
+V13 borrows it and lets the pull test set strength and hardening. Nothing was tuned on the rebar
+([V13](docs/protocols/V13_PROTOCOL.md), [results](docs/results/v13-results.md)).
+
+| Route, Kashani L/D 5 bars at 1-3 % strain | Loop error | No hardening | Better in |
+|---|---|---|---|
+| Giuffre-Menegotto-Pinto, constants published by Dhakal and Maekawa (2002) | 8.2 % | 18.0 % | 12 of 12 |
+| Chaboche, corner shape learned from 31 structural steels | 11.7 % | 18.0 % | 10 of 12 |
+
+<p align="center">
+  <img src="figures/v13-rebar.png" width="90%" alt="Measured rebar loops against loops predicted from pull properties with a borrowed corner shape">
+</p>
+
+Both meet the rule set beforehand (at most 12 % error and three quarters of the no-hardening error), the second one narrowly. Limits:
+
+* One rebar grade. The pull curve takes its shape from another study and its yield from the slenderness values in Kashani et al. (2019).
+  With the other study's yield, the first route still passes (9.4 %) and the second does not (15.7 %).
+* Error grows with strain: about 11-12 % at 4-5 % and 18 % at 6 % for the first route.
+* The first route suits steels whose peak stress is below 1.2 times yield. On structural steels that harden more it is no better than
+  assuming no hardening; the second route is better there, up to a ratio of about 1.4.
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
