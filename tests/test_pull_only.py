@@ -91,6 +91,33 @@ def test_known_rebar_values():
     assert abs(r["peak_tension"] / 581 - 1) < 0.10 and abs(r["peak_compression"] / 572 - 1) < 0.10
 
 
+BAR = {"Re": 540.0, "b": 0.0096}
+
+
+def test_life_close_to_measured_bars():
+    # Kashani et al. (2019), 12 and 16 mm, L/D 5: cycles to fracture; the constants come from other bars
+    for D, a, n in ((12, 2, 84), (12, 3, 35), (12, 5, 10), (16, 2, 56), (16, 4, 10)):
+        assert 0.5 < po.to_fracture(BAR, a, D)["life"] / n < 2.0
+
+
+def test_strength_falls_to_fracture():
+    r = po.to_fracture(BAR, 2, 12)
+    assert np.all(np.diff(r["tension"][2:]) < 0) and np.all(np.diff(r["compression"][2:]) < 0)
+    assert math.isclose(r["tension"][-1] / r["tension"][2], 1 - po.STRENGTH_LOSS, abs_tol=0.03)
+    assert np.all(r["compression"][2:] <= r["tension"][2:] + 5)   # buckling takes a little more in compression
+    assert r["cycle"][-1] == int(r["life"]) and len(r["loops"]) == 5
+    assert abs(r["tension"][2] / po.predict_loop(BAR, 2)["peak_tension"] - 1) < 0.03
+
+
+def test_life_limits():
+    assert po.to_fracture(BAR, 3, 12)["life"] < po.to_fracture(BAR, 2, 12)["life"]
+    assert po.to_fracture(BAR, 0.3, 12)["life_other"] is None      # no plastic strain: the second law gives no life
+    assert po.to_fracture(BAR, 10, 12)["life"] >= 0.25
+    for bad in ((0, 12), (2, 0), (0.01, 12)):
+        with pytest.raises(ValueError):
+            po.to_fracture(BAR, *bad)
+
+
 def test_chaboche_follows_loops(strain_csv):
     c = po.to_chaboche(po.combine([po.characterise(po.read_pull(strain_csv, D))]))
     assert c["misfit_pct"] < 8 and 0 < c["sigma_y0"] < 500
@@ -131,6 +158,9 @@ def test_window(tmp_path, strain_csv):
     assert "*ELASTIC" in root.clipboard_get()
     w.write_csv(str(tmp_path / "o.csv"))
     assert len(open(tmp_path / "o.csv").readlines()) == 1 + 3 * 401
+    assert "not measured" in txt and "Strength comes from your pull tests" in txt and len(w.fig.axes) == 3
+    w.write_life_csv(str(tmp_path / "l.csv"))
+    assert len(open(tmp_path / "l.csv").readlines()) == 1 + sum(len(r["cycle"]) for r in w.lives.values())
     w.vars["amps"].set("abc")
     w.run()
     assert "Check the inputs" in w.text.get("1.0", "end") and str(w.btn_card["state"]) == "disabled"

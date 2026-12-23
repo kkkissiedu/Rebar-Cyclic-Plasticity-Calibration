@@ -492,8 +492,13 @@ with the constants of Dhakal and Maekawa (2002). Against 24 Kashani et al. (2019
 </p>
 
 Every bar, drawn over its measured loops: [report (PDF)](docs/results/published_curve_report.pdf).
-Plus means predicted too high. It has no buckling, softening or fracture, and one rebar grade was tested. For steels whose peak stress is
+Plus means predicted too high. One rebar grade was tested. For steels whose peak stress is
 above 1.2 times yield it is untested on rebar, and was poor on structural steels.
+
+The window also estimates the loss of strength up to fracture, from published rules (life: Kashani et al. 2015; damage: Miner; strength
+loss: Kunnath et al. 2009; buckling: Dhakal and Maekawa 2002). On the 24 bars above, life was within a factor of 2 for all of them. **The
+life is borrowed from other rebars.** A pull test cannot show how many cycles a bar survives, so the estimate is nearly the same for every
+mill, and scrap bars could last fewer cycles. It applies to bars five diameters long at constant strain amplitude.
 
 ## Life equation: cycles to fracture
 
