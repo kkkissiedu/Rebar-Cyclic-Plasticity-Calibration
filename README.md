@@ -339,6 +339,22 @@ Both meet the rule set beforehand (at most 12 % error and three quarters of the 
 Loops and Chaboche values predicted this way for 24 scrap bars from four sources are in
 [v13-scrap-bars.md](docs/results/v13-scrap-bars.md). They are predictions: no cyclic test of those bars exists.
 
+### Following the bar to fracture (V14)
+
+V13 predicts the early loops but not the loss of strength. V14 adds published damage rules to it
+([V14](docs/protocols/V14_PROTOCOL.md), [results](docs/results/v14-results.md)). Each half-cycle uses part of the bar's fatigue life,
+the shares add up (Miner), and strength falls in step with damage, 31 % by fracture (Kunnath, Heo and Mohle 2009). Compression also
+loses strength by buckling (Dhakal and Maekawa 2002). Nothing is fitted to the 24 bars scored.
+
+| Fatigue-life constants from | Life within a factor of 2 | Loop error over the whole life | Without damage |
+|---|---|---|---|
+| Kunnath et al. (2009), first choice | 19 of 24 bars | 13.3 % | 17.2 % |
+| Kashani et al. (2015), other bars from the same laboratory | 24 of 24 bars | 12.1 % | 17.2 % |
+
+The first choice narrowly missed the rule set beforehand, because its lives at 1 % strain were 4 to 20 times too long. The second was
+chosen after seeing that, and it passes. The rule for strength loss is a straight line, while real bars lose strength slowly and then
+quickly, so tension is about 11 to 13 % low in mid-life and the final drop is missed.
+
 ### What is established and what is not
 
 * Established: on extensometer data the calibration reaches the same order of fit error as published
